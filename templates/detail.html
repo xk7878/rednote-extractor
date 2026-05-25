@@ -1,0 +1,473 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="mb-3">
+    <a href="/history" class="btn btn-outline-secondary btn-sm">返回列表</a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">笔记详情</h5>
+                <div class="d-flex gap-2 align-items-center">
+                    <span class="badge badge-accent">{{ '视频' if note.note_type == 'video' else '图文' }}</span>
+                    <button class="btn btn-sm btn-accent" onclick="updateNote()" id="updateBtn">更新数据</button>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if note.cover_url %}
+                <div class="text-center mb-3">
+                    <img src="{{ note.cover_url }}" referrerpolicy="no-referrer" class="img-fluid rounded" style="max-height:300px;" alt="封面" onerror="this.style.display='none'">
+                </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <small class="text-secondary">博主</small>
+                    <div class="fw-bold fs-5">{{ note.blogger_name or '未知' }}</div>
+                </div>
+                <div class="mb-3">
+                    <small class="text-secondary">标题</small>
+                    <div class="fw-semibold">{{ note.note_title or '无标题' }}</div>
+                </div>
+                <div class="mb-3">
+                    <small class="text-secondary">内容</small>
+                    <div class="content-text">{{ note.note_content or '无内容' }}</div>
+                </div>
+                {% if note.video_transcript %}
+                <div class="mb-3">
+                    <small class="text-secondary"><i class="bi bi-mic-fill"></i> 视频口播稿</small>
+                    <div class="content-text border-start border-3 ps-3" style="border-color:var(--accent)!important;">{{ note.video_transcript }}</div>
+                </div>
+                {% endif %}
+                <div>
+                    <small class="text-secondary">话题标签</small>
+                    <div>
+                        {% for t in note.topics %}
+                        <span class="keyword-tag">#{{ t }}</span>
+                        {% else %}
+                        <span class="text-muted small">无</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Snapshots -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0"><i class="bi bi-clock-history"></i> 数据更新历史</h6>
+                <span class="badge bg-secondary">{{ snapshots|length }} 次</span>
+            </div>
+            <div class="card-body p-0">
+                {% if snapshots %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>时间</th>
+                                <th>点赞</th>
+                                <th>收藏</th>
+                                <th>评论</th>
+                                <th>分享</th>
+                                <th>曝光</th>
+                                <th>方式</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% set prev = {'like': 0, 'favorite': 0, 'comment': 0, 'share': 0, 'impression': 0} %}
+                            {% for s in snapshots %}
+                            <tr>
+                                <td class="text-nowrap">{{ s.created_at }}</td>
+                                <td>
+                                    <span class="fw-bold">{{ s.like_count }}</span>
+                                    {% if loop.index < snapshots|length %}
+                                        {% set next = snapshots[loop.index] %}
+                                        {% if s.like_count > next.like_count %}<i class="bi bi-arrow-up-short stat-diff-up"></i><small class="stat-diff-up">+{{ s.like_count - next.like_count }}</small>
+                                        {% elif s.like_count < next.like_count %}<i class="bi bi-arrow-down-short stat-diff-down"></i><small class="stat-diff-down">{{ s.like_count - next.like_count }}</small>
+                                        {% else %}<small class="stat-diff-same">-</small>{% endif %}
+                                    {% else %}<small class="stat-diff-same">初始</small>{% endif %}
+                                </td>
+                                <td>
+                                    <span class="fw-bold">{{ s.favorite_count }}</span>
+                                    {% if loop.index < snapshots|length %}
+                                        {% set next = snapshots[loop.index] %}
+                                        {% if s.favorite_count > next.favorite_count %}<i class="bi bi-arrow-up-short stat-diff-up"></i><small class="stat-diff-up">+{{ s.favorite_count - next.favorite_count }}</small>
+                                        {% elif s.favorite_count < next.favorite_count %}<small class="stat-diff-same">-</small>{% endif %}
+                                    {% else %}<small class="stat-diff-same">初始</small>{% endif %}
+                                </td>
+                                <td>{{ s.comment_count }}</td>
+                                <td>{{ s.share_count }}</td>
+                                <td>{{ s.impression_count }}</td>
+                                <td><span class="badge badge-accent">{{ s.extraction_method }}</span></td>
+                                <td>{% if s.success %}<span class="badge bg-success">成功</span>{% else %}<span class="badge bg-danger">失败</span>{% endif %}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-secondary">暂无历史记录</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- AI Tools -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <div class="d-flex gap-0">
+                    <button class="tab-btn active" onclick="switchTab('optimize')" id="tab-optimize">内容优化</button>
+                    <button class="tab-btn" onclick="switchTab('script')" id="tab-script">脚本分析</button>
+                </div>
+            </div>
+            <div class="card-body" id="panel-optimize">
+                {% if not has_deepseek %}
+                <div class="alert alert-warning small">请先在 <a href="/settings" class="alert-link">设置页</a> 配置 DeepSeek API Key</div>
+                {% endif %}
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="fw-semibold small text-secondary">笔记话题 <small>(自动)</small></label>
+                        <div id="noteTopics" class="mb-3 p-2 border rounded" style="min-height:80px;background:#fafafa;">
+                            {% for t in note.topics %}
+                            <span class="keyword-tag">#{{ t }}</span>
+                            {% else %}
+                            <span class="text-muted small">无话题</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="fw-semibold small text-secondary">AI 推荐关键词</label>
+                        <button class="btn btn-sm btn-accent-outline mb-2" onclick="generateKeywords()" id="genKwBtn">
+                            自动生成
+                        </button>
+                        <div id="aiKeywords" class="mb-3 p-2 border rounded" style="min-height:80px;background:#fafafa;">
+                            <span class="text-muted small">点击按钮生成</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="fw-semibold small text-secondary">手动输入关键词</label>
+                        <div class="input-group mb-2">
+                            <input type="text" id="userKeywordInput" class="form-control form-control-sm" placeholder="输入后回车添加">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="addUserKeyword()">添加</button>
+                        </div>
+                        <div id="userKeywords" class="p-2 border rounded" style="min-height:80px;background:#fafafa;">
+                            <span class="text-muted small">手动添加的关键词</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-accent w-100 mt-2" onclick="doOptimize()" id="optimizeBtn">
+                    生成优化内容
+                </button>
+                <div id="optimizeResult" class="mt-3"></div>
+            </div>
+            <div class="card-body d-none" id="panel-script">
+                <p class="text-secondary small">分析笔记的脚本结构、节奏和爆款公式</p>
+                <button class="btn btn-accent" onclick="doScriptAnalysis()" id="scriptBtn">
+                    分析脚本结构
+                </button>
+                <div id="scriptResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header"><h6 class="mb-0">数据统计</h6></div>
+            <div class="card-body">
+                {% set stats = [
+                    ('heart-fill', '#dc2626', '点赞', note.like_count),
+                    ('star-fill', '#f59e0b', '收藏', note.favorite_count),
+                    ('chat-dots-fill', '#2563EB', '评论', note.comment_count),
+                    ('share-fill', '#16a34a', '分享', note.share_count),
+                    ('eye-fill', '#6b7280', '曝光', note.impression_count),
+                ] %}
+                {% for icon, color, label, val in stats %}
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span><i class="bi bi-{{ icon }} me-1" style="color:{{ color }};"></i>{{ label }}</span>
+                    <span class="fw-bold">{{ val }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header"><h6 class="mb-0">元数据</h6></div>
+            <div class="card-body">
+                <div class="mb-1 small"><span class="text-secondary">笔记ID:</span> {{ note.note_id }}</div>
+                <div class="mb-1 small"><span class="text-secondary">发布时间:</span> {{ note.publish_time or '未知' }}</div>
+                <div class="mb-1 small"><span class="text-secondary">提取时间:</span> {{ note.last_extracted_at }}</div>
+                <div class="mb-1 small"><span class="text-secondary">创建时间:</span> {{ note.created_at }}</div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header"><h6 class="mb-0">数据来源</h6></div>
+            <div class="card-body">
+                <span class="badge badge-accent">Just One API</span>
+                <small class="text-secondary ms-1">第三方服务</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Generations History -->
+{% if generations %}
+<div class="row mt-2">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-cpu"></i> AI 生成记录</h6></div>
+            <div class="card-body">
+                {% for g in generations %}
+                <div class="optimize-result-card mb-2">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="badge badge-accent">{% if g.generation_type == 'optimize' %}<i class="bi bi-lightning-charge-fill"></i> 内容优化{% else %}<i class="bi bi-file-earmark-text"></i> 脚本分析{% endif %}</span>
+                        <small class="text-secondary">{{ g.created_at }}</small>
+                    </div>
+                    {% if g.generation_type == 'optimize' %}
+                    <div class="mb-2"><strong>标题:</strong> {{ g.generated_title }}</div>
+                    <div class="content-text" style="max-height:150px;">{{ g.generated_content }}</div>
+                    <div class="mt-2">
+                        <small class="text-secondary">关键词: </small>
+                        {% for k in (g.note_topics + g.ai_keywords + g.user_keywords) %}
+                        <span class="keyword-tag">{{ k }}</span>
+                        {% endfor %}
+                    </div>
+                    {% elif g.generation_type == 'script_analysis' and g.script_analysis is mapping %}
+                    {% set sa = g.script_analysis %}
+                    <div class="script-card"><h6>开场钩子</h6>{{ sa.get('hook', '') }}</div>
+                    <div class="script-card"><h6>痛点/场景导入</h6>{{ sa.get('pain_point', '') }}</div>
+                    <div class="script-card"><h6>内容主体结构</h6>
+                        {% for item in sa.get('structure', []) %}<div class="mb-1">· {{ item }}</div>{% endfor %}
+                    </div>
+                    <div class="script-card"><h6>转折/高潮</h6>{{ sa.get('climax', '') }}</div>
+                    <div class="script-card"><h6>结尾引导</h6>{{ sa.get('ending', '') }}</div>
+                    <div class="script-card"><h6>节奏分析</h6>{{ sa.get('rhythm_analysis', '') }}</div>
+                    <div class="script-card"><h6>爆款公式</h6>{{ sa.get('viral_formula', '') }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+{% block scripts %}
+<script>
+const noteId = '{{ note.note_id }}';
+let userKwList = [];
+
+function updateNote() {
+    if (!confirm('是否确认更新此条数据？')) return;
+    const btn = document.getElementById('updateBtn');
+    btn.disabled = true;
+    btn.textContent = '更新中...';
+    fetch(`/api/retry/${noteId}`, {method:'POST'})
+        .then(r => r.json())
+        .then(data => {
+            if (data.ok) {
+                showToast('数据已更新', 'success');
+                setTimeout(() => location.reload(), 800);
+            } else {
+                showToast(data.message || '更新失败', 'danger');
+                btn.disabled = false;
+                btn.textContent = '更新数据';
+            }
+        })
+        .catch(e => {
+            showToast('错误: ' + e.message, 'danger');
+            btn.disabled = false;
+            btn.textContent = '更新数据';
+        });
+}
+
+function fillNoteTopics(topics) {
+    const el = document.getElementById('noteTopics');
+    if (!topics.length) { el.innerHTML = '<span class="text-muted small">无话题</span>'; return; }
+    el.innerHTML = topics.map(t => `<span class="keyword-tag">#${escHtml(t)}</span>`).join('');
+}
+
+async function generateKeywords() {
+    const btn = document.getElementById('genKwBtn');
+    btn.disabled = true; btn.textContent = '生成中...';
+    try {
+        const res = await fetch('/api/generate-keywords', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                title: {{ note.note_title | tojson }},
+                content: {{ note.note_content | tojson }}
+            })
+        });
+        const data = await res.json();
+        if (data.ok) {
+            document.getElementById('aiKeywords').innerHTML = data.data.map(k =>
+                `<span class="keyword-tag">${escHtml(k)}</span>`
+            ).join('');
+            showToast('关键词已生成', 'success');
+        } else {
+            showToast(data.message, 'danger');
+        }
+    } catch(e) { showToast('生成失败: ' + e.message, 'danger'); }
+    finally { btn.disabled = false; btn.textContent = '自动生成'; }
+}
+
+function addUserKeyword() {
+    const input = document.getElementById('userKeywordInput');
+    const kw = input.value.trim();
+    if (!kw) return;
+    if (!userKwList.includes(kw)) { userKwList.push(kw); }
+    input.value = '';
+    renderUserKeywords();
+}
+
+function removeUserKeyword(idx) {
+    userKwList.splice(idx, 1);
+    renderUserKeywords();
+}
+
+function renderUserKeywords() {
+    const el = document.getElementById('userKeywords');
+    if (!userKwList.length) { el.innerHTML = '<span class="text-muted small">手动添加的关键词</span>'; return; }
+    el.innerHTML = userKwList.map((k,i) =>
+        `<span class="keyword-tag">${escHtml(k)}<span class="remove" onclick="removeUserKeyword(${i})">&times;</span></span>`
+    ).join('');
+}
+
+async function doOptimize() {
+    const aiKwTags = document.querySelectorAll('#aiKeywords .keyword-tag');
+    const aiKeywords = Array.from(aiKwTags).map(el => {
+        const t = el.cloneNode(true);
+        const r = t.querySelector('.remove');
+        if (r) r.remove();
+        return t.textContent.trim();
+    }).filter(k => k);
+
+    const noteTopicTags = document.querySelectorAll('#noteTopics .keyword-tag');
+    const noteTopics = Array.from(noteTopicTags).map(el => {
+        const t = el.cloneNode(true);
+        const r = t.querySelector('.remove');
+        if (r) r.remove();
+        return t.textContent.trim().replace(/^#/, '');
+    });
+
+    const btn = document.getElementById('optimizeBtn');
+    btn.disabled = true; btn.textContent = 'AI 优化中...';
+
+    try {
+        const res = await fetch('/api/optimize', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                note_id: noteId,
+                source_title: {{ note.note_title | tojson }},
+                source_content: {{ note.note_content | tojson }},
+                note_topics: noteTopics,
+                ai_keywords: aiKeywords,
+                user_keywords: userKwList
+            })
+        });
+        const data = await res.json();
+        if (data.ok) {
+            document.getElementById('optimizeResult').innerHTML = `
+                <div class="optimize-result-card">
+                    <div class="label">优化标题</div>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="fw-bold fs-5">${escHtml(data.data.title)}</div>
+                        <button class="copy-btn" onclick="copyText(this, '${escHtml(data.data.title).replace(/'/g, "\\'")}')">复制</button>
+                    </div>
+                </div>
+                <div class="optimize-result-card">
+                    <div class="label">优化内容</div>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="content-text" style="max-height:none;">${escHtml(data.data.content).replace(/\n/g,'<br>')}</div>
+                        <button class="copy-btn ms-2 flex-shrink-0" onclick="copyText(this, '${escHtml(data.data.content).replace(/'/g, "\\'").replace(/\n/g, '\\n')}')">复制</button>
+                    </div>
+                </div>
+                <button class="btn btn-accent-outline btn-sm" onclick="doOptimize()">重新生成</button>
+            `;
+            showToast('优化完成', 'success');
+        } else {
+            showToast(data.message, 'danger');
+        }
+    } catch(e) { showToast('优化失败: ' + e.message, 'danger'); }
+    finally { btn.disabled = false; btn.textContent = '生成优化内容'; }
+}
+
+async function doScriptAnalysis() {
+    const btn = document.getElementById('scriptBtn');
+    btn.disabled = true; btn.textContent = '分析中...';
+    try {
+        const res = await fetch('/api/analyze-script', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                note_id: noteId,
+                title: {{ note.note_title | tojson }},
+                content: {{ note.note_content | tojson }},
+                video_transcript: {{ note.video_transcript | tojson }}
+            })
+        });
+        const data = await res.json();
+        if (data.ok) {
+            const d = data.data;
+            const cards = [
+                {key:'hook', label:'开场钩子', icon:'bi-pin-angle-fill'},
+                {key:'pain_point', label:'痛点/场景导入', icon:'bi-bullseye'},
+                {key:'structure', label:'内容主体结构', icon:'bi-list-ol', isList:true},
+                {key:'climax', label:'转折/高潮', icon:'bi-graph-up-arrow'},
+                {key:'ending', label:'结尾引导', icon:'bi-chat-heart-fill'},
+                {key:'rhythm_analysis', label:'整体节奏分析', icon:'bi-activity'},
+                {key:'viral_formula', label:'爆款公式总结', icon:'bi-star-fill'},
+            ];
+            document.getElementById('scriptResult').innerHTML = cards.map(c => `
+                <div class="script-card">
+                    <h6><i class="bi ${c.icon} me-1"></i>${c.label}</h6>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div style="flex:1;">${c.isList
+                            ? (Array.isArray(d[c.key]) ? d[c.key].map(x=>'<div class="mb-1">· '+escHtml(x)+'</div>').join('') : escHtml(d[c.key]||''))
+                            : escHtml(d[c.key]||'')}</div>
+                        <button class="copy-btn ms-2 flex-shrink-0" onclick="copyText(this, '${(typeof d[c.key]==='string'?d[c.key]:JSON.stringify(d[c.key]||[])).replace(/'/g,"\\'").replace(/\n/g,'\\n')}')">复制</button>
+                    </div>
+                </div>
+            `).join('');
+            showToast('脚本分析完成', 'success');
+        } else {
+            showToast(data.message, 'danger');
+        }
+    } catch(e) { showToast('分析失败: ' + e.message, 'danger'); }
+    finally { btn.disabled = false; btn.textContent = '分析脚本结构'; }
+}
+
+function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-'+tab).classList.add('active');
+    document.getElementById('panel-optimize').classList.toggle('d-none', tab !== 'optimize');
+    document.getElementById('panel-script').classList.toggle('d-none', tab !== 'script');
+}
+
+function copyText(btn, text) {
+    const ta = document.createElement('textarea');
+    ta.value = text.replace(/\\n/g,'\n').replace(/\\'/g,"'");
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    btn.textContent = '已复制';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '复制'; btn.classList.remove('copied'); }, 2000);
+}
+
+function escHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+}
+
+document.getElementById('userKeywordInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') addUserKeyword();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <h2 class="fw-bold mb-3"><i class="bi bi-gear"></i> 设置</h2>
+
+        <!-- Token Card -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-key"></i> Just One API Token</h6></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <input type="password" id="apiToken" class="form-control font-monospace"
+                           placeholder="输入 API Token" value="{{ token }}">
+                </div>
+                <div class="d-flex gap-2 mb-2">
+                    <button class="btn btn-accent" onclick="saveToken()"><i class="bi bi-save"></i> 保存</button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('apiToken').type = document.getElementById('apiToken').type==='password'?'text':'password'"><i class="bi bi-eye"></i></button>
+                </div>
+                {% if has_token %}<span class="badge bg-success">已配置</span>
+                {% else %}<span class="badge bg-warning text-dark">未配置</span>{% endif %}
+                <div class="mt-3 p-2 rounded small" style="background:#f0f4ff;">
+                    <strong>如何获取？</strong> 前往 <a href="https://justoneapi.com/zh" target="_blank">justoneapi.com</a> 注册 → 获取 Token → 充值
+                </div>
+            </div>
+        </div>
+
+        <!-- DeepSeek Key -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-cpu"></i> DeepSeek API Key</h6></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <input type="password" id="deepseekKey" class="form-control font-monospace"
+                           placeholder="sk-..." value="">
+                </div>
+                <div class="d-flex gap-2 mb-2">
+                    <button class="btn btn-accent" onclick="saveDeepSeekKey()"><i class="bi bi-save"></i> 保存</button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('deepseekKey').type = document.getElementById('deepseekKey').type==='password'?'text':'password'"><i class="bi bi-eye"></i></button>
+                </div>
+                {% if has_deepseek %}<span class="badge bg-success">已配置</span>
+                {% else %}<span class="badge bg-warning text-dark">未配置</span>{% endif %}
+                <div class="mt-3 p-2 rounded small" style="background:#f0f4ff;">
+                    <strong>如何获取？</strong> 前往 <a href="https://platform.deepseek.com/" target="_blank">platform.deepseek.com</a> 注册 → API Keys → 创建
+                </div>
+            </div>
+        </div>
+
+        <!-- Proxy -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-wifi"></i> 网络代理 <small class="text-secondary">(可选)</small></h6></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <input type="text" id="proxyUrl" class="form-control font-monospace"
+                           placeholder="http://127.0.0.1:7897" value="{{ proxy or '' }}">
+                </div>
+                <button class="btn btn-accent-outline" onclick="saveProxy()"><i class="bi bi-save"></i> 保存</button>
+                {% if proxy %}<span class="badge bg-success ms-2">代理: {{ proxy }}</span>{% endif %}
+                <div class="mt-3 p-2 rounded small" style="background:#f0f4ff;">
+                    国内节点 <code>47.117.133.51:30015</code>，一般无需代理。
+                </div>
+            </div>
+        </div>
+
+        <!-- Account -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-person-lock"></i> 修改密码</h6></div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <label class="form-label small text-secondary">当前用户</label>
+                    <input type="text" class="form-control" value="{{ current_user }}" disabled>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small text-secondary">原密码</label>
+                    <input type="password" id="oldPassword" class="form-control" placeholder="输入原密码">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-secondary">新密码</label>
+                    <input type="password" id="newPassword" class="form-control" placeholder="输入新密码">
+                </div>
+                <button class="btn btn-accent" onclick="changePassword()"><i class="bi bi-shield-check"></i> 修改密码</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+async function saveToken() {
+    const token = document.getElementById('apiToken').value.trim();
+    if (!token) { showToast('请输入 API Token', 'warning'); return; }
+    try {
+        const res = await fetch('/api/token', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({token})});
+        const data = await res.json();
+        if (data.ok) { showToast('Token 已保存', 'success'); setTimeout(()=>location.reload(),500); }
+        else { showToast(data.message||'保存失败', 'danger'); }
+    } catch(e) { showToast('错误: '+e.message, 'danger'); }
+}
+
+async function saveDeepSeekKey() {
+    const key = document.getElementById('deepseekKey').value.trim();
+    if (!key) { showToast('请输入 DeepSeek API Key', 'warning'); return; }
+    try {
+        const res = await fetch('/api/deepseek-key', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({key})});
+        const data = await res.json();
+        if (data.ok) { showToast('DeepSeek Key 已保存', 'success'); setTimeout(()=>location.reload(),500); }
+        else { showToast(data.message||'保存失败', 'danger'); }
+    } catch(e) { showToast('错误: '+e.message, 'danger'); }
+}
+
+async function saveProxy() {
+    const proxy_url = document.getElementById('proxyUrl').value.trim();
+    try {
+        const res = await fetch('/api/proxy', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({proxy_url})});
+        const data = await res.json();
+        if (data.ok) { showToast('代理已保存', 'success'); setTimeout(()=>location.reload(),500); }
+        else { showToast(data.message||'保存失败', 'danger'); }
+    } catch(e) { showToast('错误: '+e.message, 'danger'); }
+}
+
+async function changePassword() {
+    const oldPassword = document.getElementById('oldPassword').value.trim();
+    const newPassword = document.getElementById('newPassword').value.trim();
+    if (!oldPassword || !newPassword) { showToast('请填写原密码和新密码', 'warning'); return; }
+    if (newPassword.length < 4) { showToast('密码至少4位', 'warning'); return; }
+    try {
+        const res = await fetch('/api/account', {
+            method:'PUT', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({username:'{{ current_user }}', old_password:oldPassword, new_password:newPassword})
+        });
+        const data = await res.json();
+        if (data.ok) { showToast('密码已修改，请重新登录', 'success'); setTimeout(()=>location.href='/login',800); }
+        else { showToast(data.message||'修改失败', 'danger'); }
+    } catch(e) { showToast('错误: '+e.message, 'danger'); }
+}
+</script>
+{% endblock %}
